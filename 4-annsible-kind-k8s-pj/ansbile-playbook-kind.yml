@@ -1,0 +1,71 @@
+---
+###---ansible-playbook-for-kind---###
+- name: "Istalling Kind In Ec2"
+  hosts: kind 
+  connection: ssh
+  become: true
+
+
+  vars:
+    name: harshith
+
+
+  tasks:
+
+# DEPENDCIES REQ*
+
+    - name: OS UPGRADE FOR AMAZON
+      ansible.builtin.yum:
+        state: present 
+        update_cache: true
+      when: ansible_facts["os_family"] == "RedHat"
+     
+
+    - name: OS UPGRADE FOR UBUNTU 
+      ansible.builtin.apt:
+        state: present
+        update_cache: true
+      when: ansible_facts["os_family"] == "Debian"
+
+    - name: DOCKER INSTALLION
+      ansible.builtin.command: "{{ 'sudo apt install docker.io -y' if ansible_facts['os_family'] == 'Debian' else 'sudo yum install docker -y && systemctl start docker' }}"
+
+
+
+# KIND INSTALL
+
+    - name: INSTALL KIND ON OS
+      ansible.builtin.shell: |
+        [ $(uname -m) = x86_64 ] && curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64
+        chmod +x ./kind
+        sudo mv ./kind /usr/local/bin/kind
+      register: output1
+   
+
+    - name: INSTALL KUBECTL ON OS
+      ansible.builtin.shell: |
+        curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+        chmod +x ./kubectl
+        sudo mv ./kubectl /usr/local/bin/kubectl
+        kubectl version --client
+      register: output2
+
+    - name: OUTPUT 
+      ansible.builtin.debug:
+        msg: "{{output1.stdout_lines}} , {{output2.stdout_lines}}" 
+      ignore_errors: true
+
+    - name: FILE TRANSFER
+      ansible.builtin.copy:
+        src: /root/k8s/
+        dest: /root/k8s/
+        owner: root
+        group: root
+        mode: "0700"
+      # tags: now
+
+    - name: STARING AN MULTI K8S CLUSTER USING KIND 
+      ansible.builtin.shell: |
+        kind create cluster --config ./k8s/kind-multi-nodes.yml --name local-k8s || exit 1
+      # tags: now
+        
